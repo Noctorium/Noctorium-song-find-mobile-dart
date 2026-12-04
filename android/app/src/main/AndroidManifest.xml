@@ -37,7 +37,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Lets the listener choose Song Find as the digital assistant, so holding the power button
+                 opens it listening. Nothing changes until they choose it in Android's settings. -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+
+        <!-- The quick settings tile, which opens Song Find listening. -->
+        <service
+            android:name=".ListenTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_listen"
+            android:label="Song Find"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".CaptureService"

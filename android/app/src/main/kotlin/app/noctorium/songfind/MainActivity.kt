@@ -35,11 +35,16 @@ import java.io.File
  * - `install` {path} hands a downloaded APK to Android's own installer.
  * - `systemAudioSupported` -> whether this Android can record what it plays (10 and later).
  * - `notify` {title, body, cover?} says how a search went, in a notification that opens Song Find.
+ * - `openedToListen` -> whether this start was the power button (Song Find as the assistant) or the quick settings
+ *   tile, which listen at once; opened so again while running, `listenNow` is called back.
  */
 class MainActivity : FlutterActivity() {
 
     private lateinit var channel: MethodChannel
     private val main = Handler(Looper.getMainLooper())
+
+    /** Opened from the power button or the tile, and not yet told to Dart. */
+    private var toListen = false
 
     private var pendingRecord: (() -> Unit)? = null
     private var pendingResult: MethodChannel.Result? = null
@@ -48,7 +53,15 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "noctorium/song-find")
         channel.setMethodCallHandler { call, result -> handle(call, result) }
+        toListen = listens(intent)
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (listens(intent)) channel.invokeMethod("listenNow", null)
+    }
+
+    private fun listens(intent: Intent?) = intent?.action == Intent.ACTION_ASSIST || intent?.action == ACTION_LISTEN
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -71,6 +84,7 @@ class MainActivity : FlutterActivity() {
             "updatesFolder" -> result.success(File(filesDir, "updates").apply { mkdirs() }.absolutePath)
             "install" -> result.success(install(call.argument<String>("path") ?: ""))
             "systemAudioSupported" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            "openedToListen" -> result.success(toListen).also { toListen = false }
             "notify" -> {
                 notifyFound(call.argument<String>("title") ?: "", call.argument<String>("body") ?: "", call.argument<String>("cover"))
                 result.success(null)
@@ -297,6 +311,8 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        /** What the quick settings tile opens Song Find with. */
+        const val ACTION_LISTEN = "app.noctorium.songfind.LISTEN"
         private const val REQUEST_MICROPHONE = 4101
         private const val REQUEST_CAPTURE = 4102
         private const val FOUND_CHANNEL = "found"

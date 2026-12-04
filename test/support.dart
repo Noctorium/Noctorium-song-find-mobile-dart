@@ -65,6 +65,15 @@ class FakePhone implements Phone {
   @override
   Future<void> openNotificationSettings() async {}
 
+  bool toListen = false;
+  void Function()? listenAgain;
+
+  @override
+  Future<bool> openedToListen(void Function() then) async {
+    listenAgain = then;
+    return toListen;
+  }
+
   @override
   Future<String?> install(String path) async {
     installed = path;

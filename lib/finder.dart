@@ -55,6 +55,11 @@ class SongFinder extends ChangeNotifier {
       systemAudioSupported = await phone.systemAudioSupported();
     } catch (_) {}
     notifyListeners();
+    // Opened from the power button or the tile: listening starts at once, as it does when opened so again later.
+    final now = await phone.openedToListen(() {
+      if (!busy) listen();
+    }).catchError((_) => false);
+    if (now && !busy) listen();
     if (settings.checkForUpdates) await checkForUpdate();
   }
 

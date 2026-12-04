@@ -66,6 +66,27 @@ void main() {
     expect(phone.searched, hasLength(asked), reason: 'no counting either');
   });
 
+  test('opened from the power button or the tile, it listens at once, and again when opened so again', () async {
+    final phone = FakePhone()..toListen = true;
+    final f = await songFinder(phone: phone);
+    f.change(f.settings.copyWith(checkForUpdates: false));
+    await f.start();
+    await pumpEventQueue();
+    expect(phone.told, hasLength(1), reason: 'listened and found the song without a tap');
+    phone.listenAgain!();
+    await pumpEventQueue();
+    expect(phone.told, hasLength(2));
+  });
+
+  test('opened the ordinary way, it waits for a tap', () async {
+    final phone = FakePhone();
+    final f = await songFinder(phone: phone);
+    f.change(f.settings.copyWith(checkForUpdates: false));
+    await f.start();
+    await pumpEventQueue();
+    expect(phone.told, isEmpty);
+  });
+
   test('a new search does not leave the last song beside its problem', () async {
     final phone = FakePhone();
     final f = await songFinder(phone: phone);

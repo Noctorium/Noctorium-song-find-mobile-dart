@@ -29,12 +29,18 @@ abstract class Phone {
 
   /// Android's page of Song Find's notifications, to allow them.
   Future<void> openNotificationSettings();
+
+  /// Whether Song Find was opened to listen at once -- from the power button, as the phone's assistant, or from its
+  /// quick settings tile -- and [then] for each time it is opened so again while running.
+  Future<bool> openedToListen(void Function() then);
 }
 
 class AndroidPhone implements Phone {
   AndroidPhone() {
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'progress') {
+      if (call.method == 'listenNow') {
+        _listenNow?.call();
+      } else if (call.method == 'progress') {
         final args = call.arguments as Map;
         _progress?.call((args['level'] as num).toDouble(), (args['fraction'] as num).toDouble());
       }
@@ -43,6 +49,13 @@ class AndroidPhone implements Phone {
 
   static const _channel = MethodChannel('noctorium/song-find');
   void Function(double, double)? _progress;
+  void Function()? _listenNow;
+
+  @override
+  Future<bool> openedToListen(void Function() then) async {
+    _listenNow = then;
+    return await _channel.invokeMethod<bool>('openedToListen') ?? false;
+  }
 
   @override
   Future<Clip> record(Source source, int seconds, void Function(double, double) progress) async {
