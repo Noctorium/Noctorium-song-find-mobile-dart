@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'app.dart';
+import 'assist.dart';
 import 'audio.dart';
 import 'finder.dart';
 import 'store.dart';
@@ -20,4 +21,18 @@ Future<void> main() async {
   final finder = SongFinder(store: await Store.open(), phone: AndroidPhone(), client: http.Client(), version: version);
   runApp(SongFindApp(finder: finder));
   finder.start();
+}
+
+/// The power button's card (AssistActivity.kt): listens at once, and again each time the button is held while it is up.
+@pragma('vm:entry-point')
+Future<void> assistMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  final finder = SongFinder(store: await Store.open(), phone: AndroidPhone(), client: http.Client(), version: version);
+  runApp(AssistApp(finder: finder));
+  await finder.refreshPhone();
+  await finder.phone.openedToListen(() {
+    if (!finder.busy) finder.listen();
+  }).catchError((_) => false);
+  finder.listen();
 }

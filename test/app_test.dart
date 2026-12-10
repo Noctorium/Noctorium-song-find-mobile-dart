@@ -1,5 +1,7 @@
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:noctorium_song_find/app.dart';
+import 'package:noctorium_song_find/assist.dart';
 import 'package:noctorium_song_find/finder.dart';
 import 'package:noctorium_song_find/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -139,5 +141,64 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
+  testWidgets('a found song opens in Noctorium, by its link or by its name, only when Noctorium is there', (tester) async {
+    final phone = FakePhone();
+    final f = await songFinder(phone: phone);
+    await tester.pumpWidget(SongFindApp(finder: f));
+    await tester.runAsync(() => f.listen());
+    await tester.pumpAndSettle();
+    expect(find.text('Open in Noctorium'), findsNothing, reason: 'not installed');
+
+    phone.noctorium = true;
+    await tester.runAsync(f.refreshPhone);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open in Noctorium'));
+    expect(phone.shared.single, 'Rick Astley Never Gonna Give You Up', reason: 'Shazam gave no YouTube link here');
+  });
+
+  testWidgets('until Song Find is the assistant, Listen offers the power button, and the guide opens', (tester) async {
+    final phone = FakePhone();
+    final f = await songFinder(phone: phone);
+    await tester.pumpWidget(SongFindApp(finder: f));
+    await tester.runAsync(f.refreshPhone);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use the power button'));
+    await tester.pumpAndSettle();
+    expect(find.text('Make Song Find your digital assistant'), findsOneWidget);
+
+    phone.assistant = true;
+    await tester.runAsync(f.refreshPhone);
+    await tester.pumpAndSettle();
+    expect(find.text('Song Find is your assistant  ✓'), findsOneWidget);
+  });
+
+  testWidgets('the power button card finds the song over the screen, and closes', (tester) async {
+    final phone = FakePhone()..noctorium = true;
+    final f = await songFinder(phone: phone);
+    await tester.runAsync(f.refreshPhone);
+    await tester.pumpWidget(AssistApp(finder: f));
+    await tester.runAsync(() => f.listen());
+    await tester.pumpAndSettle();
+    expect(find.text('Found it'), findsOneWidget);
+    expect(find.text('Never Gonna Give You Up'), findsOneWidget);
+    expect(f.history, hasLength(1), reason: 'kept, as in the app');
+
+    await tester.tap(find.text('Open in Noctorium'));
+    await tester.pumpAndSettle();
+    expect(phone.shared, hasLength(1));
+    expect(phone.closed, isTrue);
+  });
+
+  testWidgets('Material 3 Expressive is off until chosen, and kept', (tester) async {
+    final f = await songFinder();
+    expect(f.settings.expressive, isFalse);
+    await tester.pumpWidget(SongFindApp(finder: f));
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Material 3 Expressive'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Material 3 Expressive'));
+    await tester.pumpAndSettle();
+    expect((await Store.open()).settings.expressive, isTrue);
   });
 }

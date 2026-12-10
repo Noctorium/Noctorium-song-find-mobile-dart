@@ -33,6 +33,27 @@ abstract class Phone {
   /// Whether Song Find was opened to listen at once -- from the power button, as the phone's assistant, or from its
   /// quick settings tile -- and [then] for each time it is opened so again while running.
   Future<bool> openedToListen(void Function() then);
+
+  /// Whether Song Find is the phone's digital assistant, which holding the power button opens.
+  Future<bool> assistantHeld();
+
+  /// Android's page for choosing the digital assistant.
+  Future<void> openAssistantSettings();
+
+  /// Android's Settings, where the power button's long press is chosen; false if it could not be opened.
+  Future<bool> openSettings();
+
+  /// Whether Noctorium is installed on this phone.
+  Future<bool> noctoriumInstalled();
+
+  /// Shares [text] -- a song's link, or its artist and title -- with Noctorium, which plays or searches it.
+  Future<bool> openInNoctorium(String text);
+
+  /// Ends this window: the power button's card.
+  Future<void> close();
+
+  /// Opens Song Find's own window, from the power button's card.
+  Future<void> openApp();
 }
 
 class AndroidPhone implements Phone {
@@ -98,6 +119,28 @@ class AndroidPhone implements Phone {
 
   @override
   Future<void> openNotificationSettings() => _channel.invokeMethod('openNotificationSettings');
+
+  @override
+  Future<bool> assistantHeld() async => await _channel.invokeMethod<bool>('assistantHeld') ?? false;
+
+  @override
+  Future<void> openAssistantSettings() => _channel.invokeMethod('openAssistantSettings');
+
+  @override
+  Future<bool> openSettings() async => await _channel.invokeMethod<bool>('openSettings') ?? false;
+
+  @override
+  Future<bool> noctoriumInstalled() async => await _channel.invokeMethod<bool>('noctoriumInstalled') ?? false;
+
+  @override
+  Future<bool> openInNoctorium(String text) async =>
+      await _channel.invokeMethod<bool>('openInNoctorium', {'text': text}) ?? false;
+
+  @override
+  Future<void> close() => _channel.invokeMethod('close');
+
+  @override
+  Future<void> openApp() => _channel.invokeMethod('openApp');
 }
 
 class ListenError implements Exception {

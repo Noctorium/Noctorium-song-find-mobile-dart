@@ -74,6 +74,35 @@ class FakePhone implements Phone {
     return toListen;
   }
 
+  bool assistant = false;
+  bool noctorium = false;
+  final shared = <String>[];
+  var closed = false;
+
+  @override
+  Future<bool> assistantHeld() async => assistant;
+
+  @override
+  Future<void> openAssistantSettings() async {}
+
+  @override
+  Future<bool> openSettings() async => true;
+
+  @override
+  Future<bool> noctoriumInstalled() async => noctorium;
+
+  @override
+  Future<bool> openInNoctorium(String text) async {
+    shared.add(text);
+    return true;
+  }
+
+  @override
+  Future<void> close() async => closed = true;
+
+  @override
+  Future<void> openApp() async {}
+
   @override
   Future<String?> install(String path) async {
     installed = path;

@@ -42,6 +42,12 @@ class SongFinder extends ChangeNotifier {
   String? problem;
   bool systemAudioSupported = true;
 
+  /// Whether Song Find is the phone's assistant, so the power button finds songs; null until asked.
+  bool? assistant;
+
+  /// Whether Noctorium is installed, for Open in Noctorium.
+  bool noctorium = false;
+
   /// Whether Song Find is out of sight: another app in front, or the screen off. The screens keep this told.
   bool away = false;
 
@@ -54,14 +60,26 @@ class SongFinder extends ChangeNotifier {
     try {
       systemAudioSupported = await phone.systemAudioSupported();
     } catch (_) {}
-    notifyListeners();
-    // Opened from the power button or the tile: listening starts at once, as it does when opened so again later.
+    await refreshPhone();
+    // Opened from the quick settings tile: listening starts at once, as it does when opened so again later.
     final now = await phone.openedToListen(() {
       if (!busy) listen();
     }).catchError((_) => false);
     if (now && !busy) listen();
     if (settings.checkForUpdates) await checkForUpdate();
   }
+
+  /// Asks again whether Song Find is the assistant and Noctorium installed: both change while Song Find is away.
+  Future<void> refreshPhone() async {
+    try {
+      assistant = await phone.assistantHeld();
+      noctorium = await phone.noctoriumInstalled();
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// The song played, or searched for, in Noctorium: its YouTube link where a provider gave one.
+  Future<bool> openInNoctorium(Song song) => phone.openInNoctorium(song.youtube ?? '${song.artist} ${song.title}');
 
   Future<bool> checkForUpdate() async {
     newer = await UpdateChecker(client).newerThan(version);

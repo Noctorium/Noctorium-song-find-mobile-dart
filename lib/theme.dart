@@ -171,3 +171,43 @@ ThemeData nightTheme() {
     dividerTheme: DividerThemeData(color: Night.line, thickness: 1, space: 1),
   );
 }
+
+/// Material 3 Expressive, chosen in Settings: Material's own scheme grown from Night's violet, its expressive
+/// variant, and its large, round shapes. Night stays the default.
+ThemeData expressiveTheme() {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: Night.accent,
+    brightness: Brightness.dark,
+    dynamicSchemeVariant: DynamicSchemeVariant.expressive,
+  );
+  final base = ThemeData(colorScheme: scheme, useMaterial3: true);
+  const pill = StadiumBorder();
+  return base.copyWith(
+    cardTheme: CardThemeData(
+      color: scheme.surfaceContainerHigh,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(minimumSize: const Size(64, 56), shape: pill),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48), shape: pill),
+    ),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: pill)),
+    chipTheme: base.chipTheme.copyWith(shape: const StadiumBorder()),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+    ),
+    dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32))),
+    bottomSheetTheme: const BottomSheetThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+  );
+}

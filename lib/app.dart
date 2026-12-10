@@ -22,11 +22,14 @@ class SongFindApp extends StatelessWidget {
   final SongFinder finder;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Noctorium Song Find',
-    debugShowCheckedModeBanner: false,
-    theme: nightTheme(),
-    home: Home(finder: finder),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: finder,
+    builder: (context, _) => MaterialApp(
+      title: 'Noctorium Song Find',
+      debugShowCheckedModeBanner: false,
+      theme: finder.settings.expressive ? expressiveTheme() : nightTheme(),
+      home: Home(finder: finder),
+    ),
   );
 }
 
@@ -59,6 +62,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     // Android's own "allow sharing" question also takes the screen for a moment, but only as far as
     // inactive; paused or hidden is another app in front, or the screen off.
     widget.finder.away = state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    // Back from Android's settings: the assistant may have been chosen there.
+    if (state == AppLifecycleState.resumed) widget.finder.refreshPhone();
   }
 
   @override
@@ -90,8 +95,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ],
         ),
         bottomNavigationBar: NavigationBar(
-          backgroundColor: Night.panel,
-          indicatorColor: Night.accent.withValues(alpha: .25),
+          backgroundColor: finder.settings.expressive ? null : Night.panel,
+          indicatorColor: finder.settings.expressive ? null : Night.accent.withValues(alpha: .25),
           selectedIndex: _page,
           onDestinationSelected: (i) => setState(() => _page = i),
           destinations: const [
@@ -205,8 +210,11 @@ class ListenPage extends StatelessWidget {
               child: Text(finder.problem!, style: const TextStyle(color: Color(0xFFFFC46B))),
             ),
           ),
-        if (!finder.busy && finder.shown != null) SongCard(song: finder.shown!),
-        if (finder.answers.isNotEmpty)
+        if (!finder.busy && finder.shown != null)
+          SongCard(
+            song: finder.shown!,
+            onNoctorium: finder.noctorium ? () => finder.openInNoctorium(finder.shown!) : null,
+          ),        if (finder.answers.isNotEmpty)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -256,10 +264,101 @@ class ListenPage extends StatelessWidget {
               ),
             ),
           ),
+        if (finder.assistant == false && !finder.busy && finder.shown == null) ...[
+          const SizedBox(height: 8),
+          PowerButtonCard(finder: finder),
+        ],
       ],
     );
   }
 }
+
+/// Song Find on the power button, for as long as it is not there: opens [showPowerButtonGuide].
+class PowerButtonCard extends StatelessWidget {
+  const PowerButtonCard({super.key, required this.finder});
+
+  final SongFinder finder;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+      leading: const Icon(Icons.power_settings_new),
+      title: const Text('Use the power button'),
+      subtitle: const Text('Hold it to find the song, instead of Gemini or the Assistant'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => showPowerButtonGuide(context, finder),
+    ),
+  );
+}
+
+/// The two steps that put Song Find on the power button. Android lets only the listener choose either, so each
+/// step opens the page where it is chosen and says what to pick there.
+Future<void> showPowerButtonGuide(BuildContext context, SongFinder finder) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (context) => ListenableBuilder(
+    listenable: finder,
+    builder: (context, _) {
+      final held = finder.assistant == true;
+      Widget step(int n, String title, String about, Widget button) => Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(radius: 14, child: Text('$n')),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(about),
+                  const SizedBox(height: 10),
+                  button,
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Song Find on the power button', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Text(
+                held
+                    ? 'Song Find is your digital assistant. Holding the power button finds the song in a small card.'
+                    : 'Hold the power button and a small card finds the song, over whatever is on the screen.',
+              ),
+              const SizedBox(height: 20),
+              step(
+                1,
+                held ? 'Song Find is your assistant  ✓' : 'Make Song Find your digital assistant',
+                'In "Digital assistant app", choose Song Find. This takes the place of Gemini or the Google Assistant.',
+                OutlinedButton(onPressed: finder.phone.openAssistantSettings, child: const Text('Choose the assistant')),
+              ),
+              step(
+                2,
+                'Hold the power button for your assistant',
+                'In Settings › System › Gestures › Press and hold power button (on some phones, Settings › Buttons), '
+                    'choose Digital assistant. On Samsung phones it is Settings › Advanced features › Side button.',
+                OutlinedButton(onPressed: finder.phone.openSettings, child: const Text('Open Settings')),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  ),
+);
 
 class BigButton extends StatelessWidget {
   const BigButton({super.key, required this.finder, this.compact = false});
@@ -352,10 +451,13 @@ class _Rings extends CustomPainter {
 }
 
 class SongCard extends StatelessWidget {
-  const SongCard({super.key, required this.song, this.trailing});
+  const SongCard({super.key, required this.song, this.trailing, this.onNoctorium});
 
   final Song song;
   final Widget? trailing;
+
+  /// Plays the song in Noctorium; null, and no button, when Noctorium is not installed.
+  final VoidCallback? onNoctorium;
 
   @override
   Widget build(BuildContext context) {
@@ -398,6 +500,14 @@ class SongCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (onNoctorium != null) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: onNoctorium,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Open in Noctorium'),
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -533,6 +643,7 @@ class _HistoryPageState extends State<HistoryPage> {
             if (identical(entry, _open))
               SongCard(
                 song: entry.song,
+                onNoctorium: finder.noctorium ? () => finder.openInNoctorium(entry.song) : null,
                 trailing: Row(
                   children: [
                     TextButton(onPressed: () => setState(() => _open = null), child: const Text('Close')),
@@ -757,6 +868,27 @@ class SettingsPage extends StatelessWidget {
           Text(
             'Keys stay on this phone and are sent only to their own provider. AcoustID is on the desktop app.',
             style: TextStyle(color: Night.faint, fontSize: 12),
+          ),
+        ]),
+        _section('Power button', [
+          Text(
+            finder.assistant == true
+                ? 'Song Find is your digital assistant: hold the power button to find the song.'
+                : 'Hold the power button to find the song, instead of Gemini or the Assistant.',
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () => showPowerButtonGuide(context, finder),
+            child: const Text('Use the power button'),
+          ),
+        ]),
+        _section('Look', [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Material 3 Expressive'),
+            subtitle: const Text("Material's own colours and rounder shapes, instead of Noctorium's Night"),
+            value: s.expressive,
+            onChanged: (v) => finder.change(s.copyWith(expressive: v)),
           ),
         ]),
         _section('History', [

@@ -37,8 +37,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Lets the listener choose Song Find as the digital assistant, so holding the power button
-                 opens it listening. Nothing changes until they choose it in Android's settings. -->
+        </activity>
+
+        <!-- Lets the listener choose Song Find as the digital assistant, so holding the power button finds the song
+             in a card over whatever is on the screen. Nothing changes until they choose it in Android's settings. -->
+        <activity
+            android:name=".AssistActivity"
+            android:exported="true"
+            android:label="Song Find"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@style/AssistTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -79,6 +91,8 @@
     </application>
 
     <queries>
+        <!-- Noctorium, for Open in Noctorium, shown only when it is installed. -->
+        <package android:name="app.noctorium" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />

@@ -20,6 +20,7 @@ class Settings {
     this.keys = const Keys(),
     this.checkForUpdates = true,
     this.notifyWhenDone = true,
+    this.expressive = false,
   }) : providers = tidy(providers ?? [for (final p in Provider.values) (p, true)]);
 
   final Source source;
@@ -32,6 +33,9 @@ class Settings {
 
   /// A notification when a search ends while Song Find is not on screen.
   final bool notifyWhenDone;
+
+  /// Material 3 Expressive's look instead of Noctorium's Night.
+  final bool expressive;
 
   static const lengths = [5, 8, 10, 15];
 
@@ -62,6 +66,7 @@ class Settings {
     Keys? keys,
     bool? checkForUpdates,
     bool? notifyWhenDone,
+    bool? expressive,
   }) => Settings(
     source: source ?? this.source,
     seconds: seconds ?? this.seconds,
@@ -71,6 +76,7 @@ class Settings {
     keys: keys ?? this.keys,
     checkForUpdates: checkForUpdates ?? this.checkForUpdates,
     notifyWhenDone: notifyWhenDone ?? this.notifyWhenDone,
+    expressive: expressive ?? this.expressive,
   );
 
   Map<String, dynamic> toJson() => {
@@ -87,6 +93,7 @@ class Settings {
     'acrcloud_secret': keys.acrSecret,
     'check_for_updates': checkForUpdates,
     'notify_when_done': notifyWhenDone,
+    'expressive': expressive,
   };
 
   static Settings fromJson(Map<String, dynamic> json) {
@@ -111,6 +118,7 @@ class Settings {
       ),
       checkForUpdates: json['check_for_updates'] != false,
       notifyWhenDone: json['notify_when_done'] != false,
+      expressive: json['expressive'] == true,
     );
   }
 }

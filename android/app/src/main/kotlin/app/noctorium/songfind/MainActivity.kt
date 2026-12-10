@@ -35,10 +35,14 @@ import java.io.File
  * - `install` {path} hands a downloaded APK to Android's own installer.
  * - `systemAudioSupported` -> whether this Android can record what it plays (10 and later).
  * - `notify` {title, body, cover?} says how a search went, in a notification that opens Song Find.
- * - `openedToListen` -> whether this start was the power button (Song Find as the assistant) or the quick settings
- *   tile, which listen at once; opened so again while running, `listenNow` is called back.
+ * - `openedToListen` -> whether this start was the quick settings tile, which listens at once; opened so again while
+ *   running, `listenNow` is called back. The power button opens [AssistActivity] instead.
+ * - `assistantHeld` -> whether Song Find is the phone's digital assistant, which holding the power button opens.
+ * - `openAssistantSettings` / `openSettings` open Android's page to choose the assistant, and Settings itself.
+ * - `noctoriumInstalled` -> whether Noctorium is on this phone; `openInNoctorium` {text} shares a song with it.
+ * - `close` ends this window; `openApp` opens Song Find's own window.
  */
-class MainActivity : FlutterActivity() {
+open class MainActivity : FlutterActivity() {
 
     private lateinit var channel: MethodChannel
     private val main = Handler(Looper.getMainLooper())
@@ -103,9 +107,44 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(null)
             }
+            "assistantHeld" -> result.success(assistantHeld())
+            "openAssistantSettings" -> {
+                // The assistant picker where the phone has it, the default apps page where it does not.
+                runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+                    .recoverCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                result.success(null)
+            }
+            // No page for the power button's long press can be opened directly: Settings, and the guide says where.
+            "openSettings" -> result.success(runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }.isSuccess)
+            "noctoriumInstalled" -> result.success(packageManager.getLaunchIntentForPackage(NOCTORIUM) != null)
+            "openInNoctorium" -> {
+                val send = Intent(Intent.ACTION_SEND)
+                    .setPackage(NOCTORIUM)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text") ?: "")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                result.success(runCatching { startActivity(send) }.isSuccess)
+            }
+            "close" -> {
+                result.success(null)
+                finish()
+            }
+            "openApp" -> {
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                result.success(null)
+                // From the power button's card, which has done its job once the app is open.
+                if (javaClass != MainActivity::class.java) finish()
+            }
             else -> result.notImplemented()
         }
     }
+
+    private fun assistantHeld(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT)
+        } else {
+            Settings.Secure.getString(contentResolver, "assistant")?.startsWith(packageName) == true
+        }
 
     // ---------------------------------------------------------------------------------------- listening
 
@@ -313,6 +352,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         /** What the quick settings tile opens Song Find with. */
         const val ACTION_LISTEN = "app.noctorium.songfind.LISTEN"
+        private const val NOCTORIUM = "app.noctorium"
         private const val REQUEST_MICROPHONE = 4101
         private const val REQUEST_CAPTURE = 4102
         private const val FOUND_CHANNEL = "found"
