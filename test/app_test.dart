@@ -153,6 +153,8 @@ void main() {
     phone.noctorium = true;
     await tester.runAsync(f.refreshPhone);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Open in Noctorium'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open in Noctorium'));
     expect(phone.shared.single, 'Rick Astley Never Gonna Give You Up', reason: 'Shazam gave no YouTube link here');
   });

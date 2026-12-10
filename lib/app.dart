@@ -324,8 +324,9 @@ Future<void> showPowerButtonGuide(BuildContext context, SongFinder finder) => sh
           ],
         ),
       );
+      // Scrolls on a short screen or with large text, rather than cutting off its last step.
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
