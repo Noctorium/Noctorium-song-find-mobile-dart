@@ -59,6 +59,11 @@ class FakePhone implements Phone {
 
   bool allowed = true;
 
+  bool? classicIcon;
+
+  @override
+  Future<void> setIcon({required bool classic}) async => classicIcon = classic;
+
   @override
   Future<bool> notificationsAllowed() async => allowed;
 

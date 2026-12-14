@@ -116,6 +116,18 @@ open class MainActivity : FlutterActivity() {
             }
             // No page for the power button's long press can be opened directly: Settings, and the guide says where.
             "openSettings" -> result.success(runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }.isSuccess)
+            "setIcon" -> {
+                // One launcher entry per icon (activity-aliases), exactly one switched on.
+                val classic = call.argument<Boolean>("classic") == true
+                for ((name, on) in listOf("IconNew" to !classic, "IconClassic" to classic)) {
+                    packageManager.setComponentEnabledSetting(
+                        android.content.ComponentName(this, "app.noctorium.songfind.$name"),
+                        if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP,
+                    )
+                }
+                result.success(null)
+            }
             "noctoriumInstalled" -> result.success(packageManager.getLaunchIntentForPackage(NOCTORIUM) != null)
             "openInNoctorium" -> {
                 val send = Intent(Intent.ACTION_SEND)

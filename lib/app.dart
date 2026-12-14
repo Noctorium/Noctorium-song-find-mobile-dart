@@ -891,6 +891,13 @@ class SettingsPage extends StatelessWidget {
             value: s.expressive,
             onChanged: (v) => finder.change(s.copyWith(expressive: v)),
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Classic app icon'),
+            subtitle: const Text('The winged picture Song Find had before, instead of the new purple drawing'),
+            value: s.classicIcon,
+            onChanged: (v) => finder.change(s.copyWith(classicIcon: v)),
+          ),
         ]),
         _section('History', [
           SwitchListTile(

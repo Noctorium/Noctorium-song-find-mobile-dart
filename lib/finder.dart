@@ -12,6 +12,7 @@ import 'audio.dart';
 import 'providers.dart';
 import 'song.dart';
 import 'store.dart';
+import 'widgets/mark.dart';
 import 'update.dart';
 
 enum Activity { idle, listening, asking }
@@ -22,7 +23,9 @@ class SongFinder extends ChangeNotifier {
   SongFinder({required this.store, required this.phone, required this.client, required this.version})
     : providers = Providers(client, version: version),
       settings = store.settings,
-      history = store.history;
+      history = store.history {
+    markClassic.value = settings.classicIcon;
+  }
 
   final Store store;
   final Phone phone;
@@ -88,6 +91,10 @@ class SongFinder extends ChangeNotifier {
   }
 
   void change(Settings next) {
+    if (next.classicIcon != settings.classicIcon) {
+      phone.setIcon(classic: next.classicIcon);
+      markClassic.value = next.classicIcon;
+    }
     settings = next;
     store.saveSettings(next);
     notifyListeners();

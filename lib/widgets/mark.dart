@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
+/// Whether the mark is the classic picture, as Settings' App icon says; the finder keeps it in step.
+final markClassic = ValueNotifier(false);
+
 /// Noctorium's mark: the same picture as the launcher icon, the desktop's window and the installers.
 ///
 /// The picture's own background is black, as Night's page is, so it is given a hairline edge: without one,
@@ -31,13 +34,16 @@ class Mark extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: Image.asset(
-          'assets/noctorium.png',
+        child: ValueListenableBuilder(
+          valueListenable: markClassic,
+          builder: (context, classic, _) => Image.asset(
+          classic ? 'assets/noctorium-classic.png' : 'assets/noctorium.png',
           fit: BoxFit.cover,
           filterQuality: FilterQuality.medium,
           semanticLabel: 'Noctorium',
           // Never a broken-image box where the mark should be: the black it sits on is the next best thing.
           errorBuilder: (context, error, stack) => const SizedBox.expand(),
+          ),
         ),
       ),
     );

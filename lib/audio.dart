@@ -43,6 +43,9 @@ abstract class Phone {
   /// Android's Settings, where the power button's long press is chosen; false if it could not be opened.
   Future<bool> openSettings();
 
+  /// The home screen's icon: the classic one, or the new one.
+  Future<void> setIcon({required bool classic});
+
   /// Whether Noctorium is installed on this phone.
   Future<bool> noctoriumInstalled();
 
@@ -128,6 +131,9 @@ class AndroidPhone implements Phone {
 
   @override
   Future<bool> openSettings() async => await _channel.invokeMethod<bool>('openSettings') ?? false;
+
+  @override
+  Future<void> setIcon({required bool classic}) => _channel.invokeMethod('setIcon', {'classic': classic});
 
   @override
   Future<bool> noctoriumInstalled() async => await _channel.invokeMethod<bool>('noctoriumInstalled') ?? false;

@@ -21,6 +21,7 @@ class Settings {
     this.checkForUpdates = true,
     this.notifyWhenDone = true,
     this.expressive = false,
+    this.classicIcon = false,
   }) : providers = tidy(providers ?? [for (final p in Provider.values) (p, true)]);
 
   final Source source;
@@ -36,6 +37,9 @@ class Settings {
 
   /// Material 3 Expressive's look instead of Noctorium's Night.
   final bool expressive;
+
+  /// The classic winged icon, on the home screen and in the app, instead of the new drawing.
+  final bool classicIcon;
 
   static const lengths = [5, 8, 10, 15];
 
@@ -67,6 +71,7 @@ class Settings {
     bool? checkForUpdates,
     bool? notifyWhenDone,
     bool? expressive,
+    bool? classicIcon,
   }) => Settings(
     source: source ?? this.source,
     seconds: seconds ?? this.seconds,
@@ -77,6 +82,7 @@ class Settings {
     checkForUpdates: checkForUpdates ?? this.checkForUpdates,
     notifyWhenDone: notifyWhenDone ?? this.notifyWhenDone,
     expressive: expressive ?? this.expressive,
+    classicIcon: classicIcon ?? this.classicIcon,
   );
 
   Map<String, dynamic> toJson() => {
@@ -94,6 +100,7 @@ class Settings {
     'check_for_updates': checkForUpdates,
     'notify_when_done': notifyWhenDone,
     'expressive': expressive,
+    'classic_icon': classicIcon,
   };
 
   static Settings fromJson(Map<String, dynamic> json) {
@@ -119,6 +126,7 @@ class Settings {
       checkForUpdates: json['check_for_updates'] != false,
       notifyWhenDone: json['notify_when_done'] != false,
       expressive: json['expressive'] == true,
+      classicIcon: json['classic_icon'] == true,
     );
   }
 }
