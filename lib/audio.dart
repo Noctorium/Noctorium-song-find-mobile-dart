@@ -9,7 +9,7 @@ import 'store.dart';
 
 /// What the app needs from the phone. A fake stands in for it in the tests.
 abstract class Phone {
-  Future<Clip> record(Source source, int seconds, void Function(double level, double fraction) progress);
+  Future<Clip> record(Source source, int seconds, void Function(double level, double fraction) progress, {bool keepSharing = false});
   Future<void> stop();
   Future<bool> systemAudioSupported();
   Future<String> updatesFolder();
@@ -82,12 +82,13 @@ class AndroidPhone implements Phone {
   }
 
   @override
-  Future<Clip> record(Source source, int seconds, void Function(double, double) progress) async {
+  Future<Clip> record(Source source, int seconds, void Function(double, double) progress, {bool keepSharing = false}) async {
     _progress = progress;
     try {
       final bytes = await _channel.invokeMethod<Uint8List>('record', {
         'source': source == Source.system ? 'system' : 'mic',
         'seconds': seconds,
+        'keepSharing': keepSharing,
       });
       return Clip.fromPcm(bytes ?? Uint8List(0));
     } on PlatformException catch (e) {

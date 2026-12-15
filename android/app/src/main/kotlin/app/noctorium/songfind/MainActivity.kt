@@ -76,6 +76,7 @@ open class MainActivity : FlutterActivity() {
                 }
                 val system = call.argument<String>("source") == "system"
                 val seconds = (call.argument<Int>("seconds") ?: 10).coerceIn(3, 20)
+                CaptureService.keepUntilStopped = call.argument<Boolean>("keepSharing") == true
                 pendingResult = result
                 withMicrophone {
                     if (system) askToCapture(seconds) else recordMicrophone(seconds)

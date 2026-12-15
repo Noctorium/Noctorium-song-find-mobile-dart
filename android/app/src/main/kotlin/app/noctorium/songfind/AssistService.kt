@@ -105,6 +105,8 @@ private class AssistSession(context: Context) : VoiceInteractionSession(context)
                 val system = call.argument<String>("source") == "system"
                 val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 val seconds = (call.argument<Int>("seconds") ?: 10).coerceIn(3, 20)
+                val keepSharing = call.argument<Boolean>("keepSharing") == true
+                CaptureService.keepUntilStopped = keepSharing
                 val progress: (Float, Float) -> Unit = { level, fraction ->
                     main.post { channel.invokeMethod("progress", mapOf("level" to level.toDouble(), "fraction" to fraction.toDouble())) }
                 }
@@ -117,7 +119,10 @@ private class AssistSession(context: Context) : VoiceInteractionSession(context)
                     }
                     return
                 }
-                if (system || !allowed) {
+                // Asking to share the screen needs an activity on top, and that pauses the app playing (TikTok and the
+                // like). So without a kept share the overlay listens with the microphone, which hears the speaker;
+                // only "Keep hearing the phone's sound" asks, once, and keeps the share until Stop.
+                if (!allowed || (system && keepSharing)) {
                     // Android asks those questions only of an activity: the card that is one, as before.
                     result.error("handed", "Opening Song Find to listen.", null)
                     runCatching { startAssistantActivity(Intent(context, AssistActivity::class.java).setAction(Intent.ACTION_ASSIST)) }

@@ -116,7 +116,7 @@ class SongFinder extends ChangeNotifier {
     notifyListeners();
     final source = settings.source;
     try {
-      final clip = await phone.record(source, settings.seconds, (l, f) {
+      final clip = await phone.record(source, settings.seconds, keepSharing: settings.keepSharing, (l, f) {
         level = l;
         fraction = f;
         notifyListeners();

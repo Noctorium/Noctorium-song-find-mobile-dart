@@ -30,9 +30,11 @@ class FakePhone implements Phone {
   Clip? clip;
   String? error;
   String? installed;
+  bool? lastKeepSharing;
 
   @override
-  Future<Clip> record(Source source, int seconds, void Function(double, double) progress) async {
+  Future<Clip> record(Source source, int seconds, void Function(double, double) progress, {bool keepSharing = false}) async {
+    lastKeepSharing = keepSharing;
     progress(.5, .5);
     if (error != null) throw ListenError(error!);
     return clip ?? Clip(tune(6));

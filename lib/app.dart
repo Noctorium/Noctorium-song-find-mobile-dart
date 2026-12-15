@@ -746,6 +746,17 @@ class SettingsPage extends StatelessWidget {
             value: s.notifyWhenDone,
             onChanged: (v) => finder.change(s.copyWith(notifyWhenDone: v)),
           ),
+          if (finder.systemAudioSupported)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Keep hearing the phone\'s sound'),
+              subtitle: const Text(
+                'Keeps the screen share until you press Stop, so the power button hears what plays, even in headphones. '
+                'Off, the power button listens with the microphone and nothing pauses.',
+              ),
+              value: s.keepSharing,
+              onChanged: (v) => finder.change(s.copyWith(keepSharing: v)),
+            ),
           // Android's own switch outranks this one: when it is off, nothing above can be shown, so it says so.
           FutureBuilder<bool>(
             future: finder.phone.notificationsAllowed(),

@@ -146,7 +146,10 @@ class CaptureService : Service() {
         val builder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this))
         return builder
             .setContentTitle("Ready to hear what's playing")
-            .setContentText("For ${KEEP_MS / 60_000} minutes, so the next search doesn't ask to share the screen again")
+            .setContentText(
+                if (keepUntilStopped) "Until you press Stop, so the power button hears what plays"
+                else "For ${KEEP_MS / 60_000} minutes, so the next search doesn't ask to share the screen again",
+            )
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())
             .setOnlyAlertOnce(true)
@@ -200,7 +203,9 @@ class CaptureService : Service() {
         main.post {
             if (kept != null) {
                 runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, ready()) }
-                main.postDelayed(::stopSharing, KEEP_MS)
+                // One countdown at a time; none with "Keep hearing the phone's sound" on, only Stop ends it.
+                main.removeCallbacksAndMessages(null)
+                if (!keepUntilStopped) main.postDelayed(::stopSharing, KEEP_MS)
                 return@post
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
@@ -226,6 +231,10 @@ class CaptureService : Service() {
         private const val NOTIFICATION = 27
         private const val ACTION_STOP_SHARING = "app.noctorium.songfind.STOP_SHARING"
         private const val KEEP_MS = 10 * 60_000L
+
+        /** The "Keep hearing the phone's sound" setting, as the last search said: the share kept until Stop. */
+        @Volatile
+        var keepUntilStopped = false
 
         @Volatile
         private var pending: Request? = null

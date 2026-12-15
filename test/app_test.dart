@@ -80,6 +80,16 @@ void main() {
     expect(phone.told, hasLength(2));
   });
 
+  test('"Keep hearing the phone\'s sound" reaches the recorder and is kept with the settings', () async {
+    final phone = FakePhone();
+    final f = await songFinder(phone: phone);
+    await f.listen();
+    expect(phone.lastKeepSharing, isFalse);
+    f.change(f.settings.copyWith(keepSharing: true));
+    await f.listen();
+    expect(phone.lastKeepSharing, isTrue);
+    expect(Settings.fromJson(f.settings.toJson()).keepSharing, isTrue);
+  });
   test('opened the ordinary way, it waits for a tap', () async {
     final phone = FakePhone();
     final f = await songFinder(phone: phone);
@@ -199,6 +209,9 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Material 3 Expressive'), 300, scrollable: find.byType(Scrollable).first);
+    // Scrolled into view may still leave it under the bottom edge; brought fully in before the tap.
+    await tester.ensureVisible(find.text('Material 3 Expressive'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Material 3 Expressive'));
     await tester.pumpAndSettle();
     expect((await Store.open()).settings.expressive, isTrue);

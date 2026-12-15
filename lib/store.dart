@@ -22,6 +22,7 @@ class Settings {
     this.notifyWhenDone = true,
     this.expressive = false,
     this.classicIcon = false,
+    this.keepSharing = false,
   }) : providers = tidy(providers ?? [for (final p in Provider.values) (p, true)]);
 
   final Source source;
@@ -40,6 +41,10 @@ class Settings {
 
   /// The classic winged icon, on the home screen and in the app, instead of the new drawing.
   final bool classicIcon;
+
+  /// The screen share kept until Stop, so a search from the power button hears the phone's own sound (through
+  /// headphones too) without asking to share again. Off, that search uses the microphone, with nothing on top.
+  final bool keepSharing;
 
   static const lengths = [5, 8, 10, 15];
 
@@ -72,6 +77,7 @@ class Settings {
     bool? notifyWhenDone,
     bool? expressive,
     bool? classicIcon,
+    bool? keepSharing,
   }) => Settings(
     source: source ?? this.source,
     seconds: seconds ?? this.seconds,
@@ -83,6 +89,7 @@ class Settings {
     notifyWhenDone: notifyWhenDone ?? this.notifyWhenDone,
     expressive: expressive ?? this.expressive,
     classicIcon: classicIcon ?? this.classicIcon,
+    keepSharing: keepSharing ?? this.keepSharing,
   );
 
   Map<String, dynamic> toJson() => {
@@ -101,6 +108,7 @@ class Settings {
     'notify_when_done': notifyWhenDone,
     'expressive': expressive,
     'classic_icon': classicIcon,
+    'keep_sharing': keepSharing,
   };
 
   static Settings fromJson(Map<String, dynamic> json) {
@@ -127,6 +135,7 @@ class Settings {
       notifyWhenDone: json['notify_when_done'] != false,
       expressive: json['expressive'] == true,
       classicIcon: json['classic_icon'] == true,
+      keepSharing: json['keep_sharing'] == true,
     );
   }
 }
