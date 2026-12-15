@@ -212,6 +212,10 @@ open class MainActivity : FlutterActivity() {
             fail("unsupported", "Listening to what the phone plays needs Android 10 or later. Use the microphone instead.")
             return
         }
+        if (CaptureService.sharing()) {
+            capturePlayback { CaptureService.startKept(this, seconds, ::progress, it) }
+            return
+        }
         pendingSeconds = seconds
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         // The whole phone's sound rather than one app's: Android 14 and later otherwise open the question on
@@ -236,10 +240,14 @@ open class MainActivity : FlutterActivity() {
             fail("declined", "Android was not allowed to share what the phone is playing, so nothing was heard.")
             return
         }
-        CaptureService.startPlayback(this, resultCode, data, pendingSeconds, ::progress) { outcome ->
-            main.post {
-                outcome.fold(::succeed) { fail("record", it.message ?: "What the phone is playing could not be recorded.") }
-            }
+        capturePlayback { CaptureService.startPlayback(this, resultCode, data, pendingSeconds, ::progress, it) }
+        // The card is a screen on top, which pauses the app playing the song: out of the way while it is heard.
+        if (this is AssistActivity) moveTaskToBack(true)
+    }
+
+    private fun capturePlayback(start: ((Result<ByteArray>) -> Unit) -> Unit) = start { outcome ->
+        main.post {
+            outcome.fold(::succeed) { fail("record", it.message ?: "What the phone is playing could not be recorded.") }
         }
     }
 

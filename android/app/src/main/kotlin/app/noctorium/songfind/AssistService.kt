@@ -104,6 +104,19 @@ private class AssistSession(context: Context) : VoiceInteractionSession(context)
             "record" -> {
                 val system = call.argument<String>("source") == "system"
                 val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                val seconds = (call.argument<Int>("seconds") ?: 10).coerceIn(3, 20)
+                val progress: (Float, Float) -> Unit = { level, fraction ->
+                    main.post { channel.invokeMethod("progress", mapOf("level" to level.toDouble(), "fraction" to fraction.toDouble())) }
+                }
+                if (system && allowed && CaptureService.sharing()) {
+                    // Shared within the last minutes: heard from here, with nothing on top of the app playing.
+                    CaptureService.startKept(context, seconds, progress) { outcome ->
+                        main.post {
+                            outcome.fold(result::success) { result.error("record", it.message ?: "What the phone is playing could not be recorded.", null) }
+                        }
+                    }
+                    return
+                }
                 if (system || !allowed) {
                     // Android asks those questions only of an activity: the card that is one, as before.
                     result.error("handed", "Opening Song Find to listen.", null)
@@ -111,10 +124,7 @@ private class AssistSession(context: Context) : VoiceInteractionSession(context)
                     hide()
                     return
                 }
-                val seconds = (call.argument<Int>("seconds") ?: 10).coerceIn(3, 20)
-                val recording = Recorder(seconds) { level, fraction ->
-                    main.post { channel.invokeMethod("progress", mapOf("level" to level.toDouble(), "fraction" to fraction.toDouble())) }
-                }
+                val recording = Recorder(seconds, progress)
                 recorder = recording
                 // Straight from the microphone: the card is on the screen, so Song Find may hear it without a service.
                 Thread {
@@ -126,6 +136,7 @@ private class AssistSession(context: Context) : VoiceInteractionSession(context)
             }
             "stop" -> {
                 recorder?.stop()
+                CaptureService.stop()
                 result.success(null)
             }
             "systemAudioSupported" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)

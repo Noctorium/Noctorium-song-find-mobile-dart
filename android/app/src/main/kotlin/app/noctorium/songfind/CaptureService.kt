@@ -25,19 +25,28 @@ import kotlin.math.ceil
  * on screen off from the microphone unless a foreground service of the microphone kind holds it; and it only
  * lets an app record another's sound through a media projection, from Android 14 only inside a foreground
  * service of the media-projection kind that is already running when the projection is made.
+ *
+ * After listening to what the phone plays, the projection is kept for [KEEP_MS], with a Stop button in the
+ * notification: Android's "share your screen" question needs a screen of Song Find's own on top, which pauses the
+ * app playing the song (TikTok stops its video), so every search but the first in that time skips it.
  */
 class CaptureService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_SHARING) {
+            stopSharing()
+            return START_NOT_STICKY
+        }
         val request = pending
         if (intent == null || request == null) {
-            stopSelf()
+            if (kept == null) stopSelf()
             return START_NOT_STICKY
         }
         pending = null
-        val playback = request.data != null
+        val playback = request.playback
+        main.removeCallbacksAndMessages(null)
         goForeground(playback, request.seconds)
 
         // The notification counts down with the recording, at most a few times a second.
@@ -64,23 +73,38 @@ class CaptureService : Service() {
         }
 
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val projection: MediaProjection? = runCatching { manager.getMediaProjection(request.resultCode, request.data!!) }.getOrNull()
+        val projection: MediaProjection? = kept ?: request.data?.let { data ->
+            runCatching { manager.getMediaProjection(request.resultCode, data) }.getOrNull()
+        }
         if (projection == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             Companion.recorder = null
             request.done(Result.failure(IllegalStateException("Android did not hand over what the phone is playing.")))
             finish()
             return START_NOT_STICKY
         }
-        // Android 14 wants to be told who to tell when the projection ends, before anything is captured.
-        projection.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() {
-                recorder.stop()
-            }
-        }, Handler(Looper.getMainLooper()))
+        if (projection !== kept) {
+            // Android 14 wants to be told who to tell when the projection ends, before anything is captured.
+            projection.registerCallback(object : MediaProjection.Callback() {
+                override fun onStop() {
+                    ended = projection
+                    Companion.recorder?.stop()
+                    if (kept === projection) {
+                        kept = null
+                        finish()
+                    }
+                }
+            }, main)
+        }
 
         Thread {
             val outcome = runCatching { recorder.recordPlayback(projection) }
-            runCatching { projection.stop() }
+            // A projection that failed, or that Android ended meanwhile, is not kept for the next search.
+            if (outcome.isSuccess && ended !== projection) {
+                kept = projection
+            } else {
+                runCatching { projection.stop() }
+                kept = null
+            }
             Companion.recorder = null
             request.done(outcome)
             finish()
@@ -111,6 +135,31 @@ class CaptureService : Service() {
             .build()
     }
 
+    /** Between searches, while the projection is kept: what it is for, and how to end it at once. */
+    private fun ready(): Notification {
+        val stop = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, CaptureService::class.java).setAction(ACTION_STOP_SHARING),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val builder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this))
+        return builder
+            .setContentTitle("Ready to hear what's playing")
+            .setContentText("For ${KEEP_MS / 60_000} minutes, so the next search doesn't ask to share the screen again")
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun stopSharing() {
+        kept?.let { runCatching { it.stop() } }
+        kept = null
+        finish()
+    }
+
     private fun goForeground(playback: Boolean, seconds: Int) {
         val notifications = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -128,7 +177,12 @@ class CaptureService : Service() {
         }
         val notification = notification(playback, seconds, 0f)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val type = if (playback) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            // A kept projection needs its kind kept too, or Android ends it when the microphone is used.
+            val type = when {
+                playback -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                kept != null -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            }
             startForeground(NOTIFICATION, notification, type)
         } else {
             startForeground(NOTIFICATION, notification)
@@ -141,16 +195,25 @@ class CaptureService : Service() {
         }
     }
 
+    /** Stops, or with a projection kept, waits [KEEP_MS] for the next search. */
     private fun finish() {
-        Handler(Looper.getMainLooper()).post {
+        main.post {
+            if (kept != null) {
+                runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, ready()) }
+                main.postDelayed(::stopSharing, KEEP_MS)
+                return@post
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
             stopSelf()
         }
     }
 
+    private val main = Handler(Looper.getMainLooper())
+
     private class Request(
+        val playback: Boolean,
         val resultCode: Int,
-        /** The media projection's grant; null for the microphone. */
+        /** The media projection's grant; null for the microphone, and for a projection already kept. */
         val data: Intent?,
         val seconds: Int,
         val progress: (Float, Float) -> Unit,
@@ -161,9 +224,30 @@ class CaptureService : Service() {
         /** "countdown", not the old "listening": a channel's importance is fixed once it exists. */
         private const val CHANNEL = "countdown"
         private const val NOTIFICATION = 27
+        private const val ACTION_STOP_SHARING = "app.noctorium.songfind.STOP_SHARING"
+        private const val KEEP_MS = 10 * 60_000L
 
         @Volatile
         private var pending: Request? = null
+
+        /** The projection from the last "share your screen", while it is kept. */
+        @Volatile
+        private var kept: MediaProjection? = null
+
+        /** The last projection Android ended, so that it is not kept. */
+        @Volatile
+        private var ended: MediaProjection? = null
+
+        /** Whether what the phone plays can be heard now, without asking Android again. */
+        fun sharing() = kept != null
+
+        /** What the phone plays, through the projection kept from the last time. */
+        fun startKept(
+            context: Context,
+            seconds: Int,
+            progress: (Float, Float) -> Unit,
+            done: (Result<ByteArray>) -> Unit,
+        ) = start(context, Request(true, 0, null, seconds, progress, done))
 
         @Volatile
         private var recorder: Recorder? = null
@@ -176,7 +260,7 @@ class CaptureService : Service() {
             seconds: Int,
             progress: (Float, Float) -> Unit,
             done: (Result<ByteArray>) -> Unit,
-        ) = start(context, Request(resultCode, data, seconds, progress, done))
+        ) = start(context, Request(true, resultCode, data, seconds, progress, done))
 
         /** The microphone. */
         fun startMicrophone(
@@ -184,7 +268,7 @@ class CaptureService : Service() {
             seconds: Int,
             progress: (Float, Float) -> Unit,
             done: (Result<ByteArray>) -> Unit,
-        ) = start(context, Request(0, null, seconds, progress, done))
+        ) = start(context, Request(false, 0, null, seconds, progress, done))
 
         private fun start(context: Context, request: Request) {
             pending = request
