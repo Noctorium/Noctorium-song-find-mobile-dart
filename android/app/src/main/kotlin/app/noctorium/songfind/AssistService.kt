@@ -16,6 +16,7 @@ import android.service.voice.VoiceInteractionSessionService
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import android.view.View
+import android.view.WindowManager
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterTextureView
 import io.flutter.embedding.android.FlutterView
@@ -64,6 +65,9 @@ private class AssistSession(context: Context) : VoiceInteractionSession(context)
     override fun onCreate() {
         super.onCreate()
         window.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        // TikTok, Reels and the like pause when their window loses focus (as with the notification shade pulled
+        // down). The card takes no typing, so it never takes the focus: the video underneath goes on playing.
+        window.window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
     }
 
     override fun onCreateContentView(): View {
