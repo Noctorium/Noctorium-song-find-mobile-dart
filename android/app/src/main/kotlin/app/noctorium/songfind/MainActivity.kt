@@ -241,9 +241,21 @@ open class MainActivity : FlutterActivity() {
             fail("declined", "Android was not allowed to share what the phone is playing, so nothing was heard.")
             return
         }
+        if (this is AssistActivity) {
+            // This screen on top pauses the app playing the song (TikTok), and on some phones (OnePlus) sending it to
+            // the back left it in front. So it only keeps the share, closes, and the card over the app listens.
+            CaptureService.keepShare(this, resultCode, data) { outcome ->
+                main.post {
+                    outcome.onFailure { fail("record", it.message ?: "What the phone is playing could not be recorded.") }
+                    if (outcome.isFailure) return@post
+                    fail("handed", "Listening from the card.")
+                    finish()
+                    main.postDelayed({ AssistService.showCard() }, 300)
+                }
+            }
+            return
+        }
         capturePlayback { CaptureService.startPlayback(this, resultCode, data, pendingSeconds, ::progress, it) }
-        // The card is a screen on top, which pauses the app playing the song: out of the way while it is heard.
-        if (this is AssistActivity) moveTaskToBack(true)
     }
 
     private fun capturePlayback(start: ((Result<ByteArray>) -> Unit) -> Unit) = start { outcome ->

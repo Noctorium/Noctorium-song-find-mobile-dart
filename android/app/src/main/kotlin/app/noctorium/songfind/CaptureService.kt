@@ -96,6 +96,14 @@ class CaptureService : Service() {
             }, main)
         }
 
+        if (request.keepOnly) {
+            kept = projection
+            Companion.recorder = null
+            request.done(Result.success(ByteArray(0)))
+            finish()
+            return START_NOT_STICKY
+        }
+
         Thread {
             val outcome = runCatching { recorder.recordPlayback(projection) }
             // A projection that failed, or that Android ended meanwhile, is not kept for the next search.
@@ -223,6 +231,8 @@ class CaptureService : Service() {
         val seconds: Int,
         val progress: (Float, Float) -> Unit,
         val done: (Result<ByteArray>) -> Unit,
+        /** Only keep the grant, for the power button's card to listen with; nothing is recorded. */
+        val keepOnly: Boolean = false,
     )
 
     companion object {
@@ -270,6 +280,10 @@ class CaptureService : Service() {
             progress: (Float, Float) -> Unit,
             done: (Result<ByteArray>) -> Unit,
         ) = start(context, Request(true, resultCode, data, seconds, progress, done))
+
+        /** Keeps the grant Android's question gave, recording nothing, so the next search uses it. */
+        fun keepShare(context: Context, resultCode: Int, data: Intent, done: (Result<ByteArray>) -> Unit) =
+            start(context, Request(true, resultCode, data, 1, { _, _ -> }, done, keepOnly = true))
 
         /** The microphone. */
         fun startMicrophone(

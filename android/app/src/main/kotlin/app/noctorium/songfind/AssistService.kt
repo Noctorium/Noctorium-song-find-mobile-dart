@@ -33,7 +33,25 @@ import java.io.File
  *
  * Android asks every assistant of this kind for a speech recognizer too; Song Find has none, and says so at once.
  */
-class AssistService : VoiceInteractionService()
+class AssistService : VoiceInteractionService() {
+    override fun onReady() {
+        super.onReady()
+        current = this
+    }
+
+    override fun onShutdown() {
+        current = null
+        super.onShutdown()
+    }
+
+    companion object {
+        @Volatile
+        private var current: AssistService? = null
+
+        /** Opens the card again, which listens as it opens; false when Song Find is not the running assistant. */
+        fun showCard(): Boolean = current?.runCatching { showSession(Bundle(), 0) }?.isSuccess == true
+    }
+}
 
 class AssistSessionService : VoiceInteractionSessionService() {
     override fun onNewSession(args: Bundle?): VoiceInteractionSession = AssistSession(this)
